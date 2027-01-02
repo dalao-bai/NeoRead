@@ -1,0 +1,1405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NeoRead PR #566 · 思考过程与工具执行轨迹折叠 UI Mock</title>
+<style>
+  :root {
+    color-scheme: light;
+    --app-chrome: #f6f6f7;
+    --background: #ffffff;
+    --foreground: #1f1f23;
+    --card: #ffffff;
+    --muted: #f4f4f6;
+    --muted-foreground: #71717a;
+    --accent: #f1f1f4;
+    --border: #e6e6ea;
+    --destructive: #dc2626;
+    --picked: #10b981;
+    --diff-add: #047857;
+    --shimmer-hi: rgba(31, 31, 35, 0.24);
+    --bubble-user: #f3f3f5;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+    --radius: 10px;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    --app-chrome: #211e21;
+    --background: #2f2c2f;
+    --foreground: #e4dfda;
+    --card: #2f2c2f;
+    --muted: #3a363a;
+    --muted-foreground: #a39ea1;
+    --accent: #423e42;
+    --border: #423e42;
+    --destructive: #f87171;
+    --picked: #34d399;
+    --diff-add: #6ee7b7;
+    --shimmer-hi: rgba(255, 255, 255, 0.72);
+    --bubble-user: #3a363a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.24);
+  }
+
+  html.dark[data-contrast="high"] {
+    --app-chrome: #0a0a0b;
+    --background: #141416;
+    --foreground: #ececef;
+    --card: #18181b;
+    --muted: #222226;
+    --muted-foreground: #96969f;
+    --accent: #29292e;
+    --border: #2c2c32;
+    --bubble-user: #222226;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--app-chrome);
+    color: var(--foreground);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.55;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 24px;
+    background: color-mix(in srgb, var(--background) 88%, transparent);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-title {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .segmented {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .segmented button,
+  .btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .segmented button.active {
+    background: var(--background);
+    color: var(--foreground);
+    border-color: var(--border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+
+  .btn {
+    background: var(--background);
+    border-color: var(--border);
+    color: var(--foreground);
+  }
+
+  .btn:hover {
+    background: var(--accent);
+  }
+
+  .btn-primary {
+    background: var(--foreground);
+    color: var(--background);
+    border-color: var(--foreground);
+  }
+
+  .btn-primary:hover {
+    opacity: 0.9;
+    background: var(--foreground);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .container {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 22px 24px 48px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 14px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .section-head span {
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+
+  .matrix {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  @media (max-width: 920px) {
+    .matrix {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .scenario-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .scenario-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--muted) 45%, var(--card));
+  }
+
+  .scenario-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .scenario-tag {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .scenario-tag.running {
+    color: var(--foreground);
+  }
+
+  .scenario-tag.error {
+    color: var(--destructive);
+    border-color: color-mix(in srgb, var(--destructive) 30%, var(--border));
+  }
+
+  .chat-body {
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .user-bubble {
+    align-self: flex-end;
+    max-width: 86%;
+    background: var(--bubble-user);
+    color: var(--foreground);
+    padding: 7px 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .assistant-msg {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .answer-text {
+    font-size: 13.5px;
+    line-height: 1.65;
+    color: var(--foreground);
+  }
+
+  .answer-text p {
+    margin: 0 0 8px;
+  }
+
+  .answer-text p:last-child {
+    margin-bottom: 0;
+  }
+
+  .answer-text code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--muted);
+  }
+
+  /* ===== Exact NeoRead shadcn/base-nova Trace styles ===== */
+  .trace {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 6px;
+  }
+
+  .trace.nested {
+    margin-bottom: 0;
+  }
+
+  .trace-collapsible {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .trace-trigger {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 2px 0;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    min-width: 0;
+    text-align: left;
+    font: inherit;
+    font-size: 13px;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    border-radius: 6px;
+    transition: color 140ms ease;
+  }
+
+  .trace-trigger:hover {
+    color: var(--foreground);
+  }
+
+  .trace-trigger[data-status="error"],
+  .trace-trigger[data-status="error"]:hover {
+    color: var(--destructive);
+  }
+
+  .trace-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+
+  .trace-line[data-status="error"] {
+    color: var(--destructive);
+  }
+
+  .trace-icon {
+    display: inline-flex;
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .trace-icon svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 1.9;
+  }
+
+  .trace-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .trace-desc {
+    flex-shrink: 0;
+    font-size: 12px;
+    opacity: 0.72;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trace-chevron {
+    display: inline-flex;
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    transition: transform 180ms ease;
+  }
+
+  .trace-chevron svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .trace-collapsible[data-open="true"] > .trace-trigger > .trace-chevron {
+    transform: rotate(90deg);
+  }
+
+  @keyframes tw-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+
+  .shimmer {
+    background-image: linear-gradient(
+      110deg,
+      currentColor 30%,
+      var(--shimmer-hi) 50%,
+      currentColor 70%
+    );
+    background-size: 240% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: tw-shimmer 2s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .spin {
+    animation: spin 1.1s linear infinite;
+  }
+
+  .trace-content {
+    display: none;
+    margin: 7px 0 4px 7px;
+    padding: 0 4px 0 14px;
+    border-left: 1px solid var(--border);
+    min-width: 0;
+    color: var(--muted-foreground);
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+
+  .trace-collapsible[data-open="true"] > .trace-content {
+    display: block;
+  }
+
+  .thinking-scroll {
+    max-height: 185px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    scrollbar-width: none;
+    font-size: 12.5px;
+    line-height: 1.62;
+  }
+
+  .thinking-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .reasoning-italic {
+    font-style: italic;
+  }
+
+  .trace-scroll-list {
+    max-height: 384px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .trace-scroll-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .trace-detail {
+    margin: 4px 0 2px 7px;
+    padding-left: 14px;
+    border-left: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+
+  .web-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--muted-foreground);
+    text-decoration: none;
+    max-width: 100%;
+  }
+
+  .web-link:hover {
+    color: var(--foreground);
+  }
+
+  /* WorkToolCard */
+  .work-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--muted) 45%, var(--card));
+    overflow: hidden;
+  }
+
+  .work-card-head {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .work-card-head:hover {
+    background: color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+
+  .work-card-target {
+    color: var(--muted-foreground);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+
+  .work-card-status {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .work-card-status.ok {
+    color: var(--picked);
+  }
+
+  .work-card-status.err {
+    color: var(--destructive);
+  }
+
+  .work-card-body {
+    display: none;
+    border-top: 1px solid var(--border);
+    padding: 6px 10px 8px;
+    background: var(--background);
+  }
+
+  .work-card[data-open="true"] .work-card-body {
+    display: block;
+  }
+
+  .tool-sec-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0 3px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+
+  .tool-sec-title::before {
+    content: "";
+    width: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .tool-sec-title::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--border);
+  }
+
+  .tool-pre {
+    margin: 0;
+    padding: 3px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: color-mix(in srgb, var(--foreground) 85%, transparent);
+  }
+
+  .diff-add {
+    color: var(--diff-add);
+  }
+
+  .diff-del {
+    color: var(--destructive);
+  }
+
+  .commentary {
+    font-size: 13px;
+    color: var(--foreground);
+    line-height: 1.55;
+  }
+
+  .instruction-chip {
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bubble-user);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--foreground);
+  }
+
+  .instruction-badge {
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    color: var(--muted-foreground);
+  }
+
+  /* Interactive playground */
+  .playground {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 920px) {
+    .playground {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .panel-pad {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .step-btn {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 8px 11px;
+    text-align: left;
+  }
+
+  .state-readout {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+
+  .sidebar-sim {
+    max-width: 440px;
+    margin: 0 auto;
+    width: 100%;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    background: var(--background);
+    min-height: 410px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar-sim-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .sidebar-sim-body {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-title">NeoRead PR #566 · 思考过程与工具轨迹默认折叠 UI Mock</span>
+      <span class="brand-sub">对应 Thinking.tsx / ToolActivities.tsx / AssistantPanel.tsx</span>
+    </div>
+    <div class="controls">
+      <div class="segmented" role="group" aria-label="外观主题">
+        <button data-theme="light" class="active">浅色 Light</button>
+        <button data-theme="graphite">石墨深色 Graphite</button>
+        <button data-theme="black">纯黑 High Contrast</button>
+      </div>
+      <button class="btn" id="btn-collapse-all">全部折叠（默认态）</button>
+      <button class="btn" id="btn-expand-all">全部展开</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="section-head">
+      <h2>全状态对照矩阵（均默认折叠，点击任意行展开/收起）</h2>
+      <span>还原 shadcn Base Nova Trace · 左竖线缩进 · 隐藏滚动条 · 状态持久化</span>
+    </div>
+
+    <section class="matrix" id="matrix">
+      <!-- 1. Pure Thinking (Streaming) -->
+      <article class="scenario-card" data-scenario="pure-streaming">
+        <div class="scenario-header">
+          <span class="scenario-title">1. 纯思考 · 流式生成中（默认折叠 + Shimmer）</span>
+          <span class="scenario-tag running">streaming · active</span>
+        </div>
+        <div class="chat-body">
+          <div class="user-bubble">请推导 Multi-Head Attention 中为什么缩放因子是 1/√d_k？</div>
+          <div class="assistant-msg">
+            <div class="trace">
+              <div class="trace-collapsible" data-open="false">
+                <button class="trace-trigger" type="button">
+                  <span class="trace-line" data-status="running">
+                    <span class="trace-icon" data-icon="brain"></span>
+                    <span class="trace-title shimmer">正在思考…</span>
+                  </span>
+                  <span class="trace-chevron" data-icon="chevron"></span>
+                </button>
+                <div class="trace-content">
+                  <div class="thinking-scroll">先回顾论文第 3.2.1 节对点积注意力的方差假设：
+假设查询向量 q 与键向量 k 的各分量相互独立，均值为 0、方差为 1。
+则点积 q·k = Σ(i=1..d_k) q_i k_i 的期望为 0，方差为 d_k。
+当 d_k 较大（如 64 或 128）时，点积幅值会按 √d_k 增长，把 softmax 推入饱和区，导致梯度趋近于 0。
+因此除以 √d_k 可将方差重新归一化回 1，维持 softmax 梯度的数值稳定性…</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. Pure Thinking (Completed + Incomplete) -->
+      <article class="scenario-card" data-scenario="pure-done-incomplete">
+        <div class="scenario-header">
+          <span class="scenario-title">2. 纯思考 · 已完成 vs 中断未完成</span>
+          <span class="scenario-tag">completed / incomplete</span>
+        </div>
+        <div class="chat-body">
+          <div class="assistant-msg">
+            <div class="trace">
+              <div class="trace-collapsible" data-open="false">
+                <button class="trace-trigger" type="button">
+                  <span class="trace-line">
+                    <span class="trace-icon" data-icon="brain"></span>
+                    <span class="trace-title">思考过程</span>
+                  </span>
+                  <span class="trace-chevron" data-icon="chevron"></span>
+                </button>
+                <div class="trace-content">
+                  <div class="thinking-scroll">已完成：按「假设独立同分布 → 方差推导 → softmax 梯度退化 → 缩放效果」四步组织回答，直接给出简洁公式与直观结论。</div>
+                </div>
+              </div>
+            </div>
+            <div class="answer-text">
+              <p>当 <code>q</code> 和 <code>k</code> 的各维独立且满足零均值、单位方差时，点积方差为 <code>d_k</code>；除以 <code>√d_k</code> 将方差还原为 1，避免 softmax 进入梯度极小的饱和区。</p>
+            </div>
+          </div>
+
+          <div class="assistant-msg" style="padding-top:8px; border-top:1px dashed var(--border);">
+            <div class="trace">
+              <div class="trace-collapsible" data-open="false">
+                <button class="trace-trigger" type="button">
+                  <span class="trace-line">
+                    <span class="trace-icon" data-icon="brain"></span>
+                    <span class="trace-title">思考过程（未完成）</span>
+                  </span>
+                  <span class="trace-chevron" data-icon="chevron"></span>
+                </button>
+                <div class="trace-content">
+                  <div class="thinking-scroll">正在对比 LayerNorm 与 Pre-Norm 变体在深层 Transformer 中的梯度范数上界，需要先核对附录 B 中的定理 2…（用户已手动停止生成）</div>
+                </div>
+              </div>
+            </div>
+            <div class="answer-text" style="color:var(--muted-foreground); font-size:12.5px;">已停止生成，可点击重新生成继续。</div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. Thinking + Tools (Running with concurrent count) -->
+      <article class="scenario-card" data-scenario="tools-running">
+        <div class="scenario-header">
+          <span class="scenario-title">3. 思考 + 工具调用 · 执行中（含并行计数）</span>
+          <span class="scenario-tag running">running · nested thinking</span>
+        </div>
+        <div class="chat-body">
+          <div class="user-bubble">表 2 和图 3 的消融实验分别说明了什么？顺便查一下原论文引用的 WMT14 基准。</div>
+          <div class="assistant-msg">
+            <div class="trace">
+              <div class="trace-collapsible" data-open="false">
+                <button class="trace-trigger" type="button">
+                  <span class="trace-line" data-status="running">
+                    <span class="trace-icon" data-icon="book"></span>
+                    <span class="trace-title shimmer">正在读取文档 · 第 8 页</span>
+                    <span class="trace-desc">2 项进行中</span>
+                  </span>
+                  <span class="trace-chevron" data-icon="chevron"></span>
+                </button>
+                <div class="trace-content">
+                  <div class="trace-scroll-list">
+                    <div class="trace nested">
+                      <div class="trace-collapsible" data-open="false">
+                        <button class="trace-trigger" type="button">
+                          <span class="trace-line">
+                            <span class="trace-icon" data-icon="brain"></span>
+                            <span class="trace-title">思考过程</span>
+                          </span>
+                          <span class="trace-chevron" data-icon="chevron"></span>
+                        </button>
+                        <div class="trace-content">
+                          <div class="thinking-scroll">先查目录定位 Table 2 与 Figure 3 所在页码，再并行读取第 8 页原图和检索 WMT14 评测细节。</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="trace-line">
+                      <span class="trace-icon" data-icon="check"></span>
+                      <span class="trace-title">读取文档 · 目录与章节结构</span>
+                    </div>
+                    <div class="trace-line" data-status="running">
+                      <span class="trace-icon" data-icon="book"></span>
+                      <span class="trace-title shimmer">执行中 · 读取文档 · 第 8 页</span>
+                    </div>
+                    <div class="trace-line" data-status="running">
+                      <span class="trace-icon" data-icon="search"></span>
+                      <span class="trace-title shimmer">执行中 · 联网搜索 · WMT14 En-De BLEU benchmark</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. Thinking + Tools + Web Sources (Completed) -->
+      <article class="scenario-card" data-scenario="tools-done">
+        <div class="scenario-header">
+          <span class="scenario-title">4. 思考 + 多步工具 + 网页来源 · 已完成汇总</span>
+          <span class="scenario-tag">completed · summary</span>
+        </div>
+        <div class="chat-body">
+          <div class="assistant-msg">
+            <div class="trace">
+              <div class="trace-collapsible" data-open="false">
+                <button class="trace-trigger" type="button">
+                  <span class="trace-line">
+                    <span class="trace-icon" data-icon="list"></span>
+                    <span class="trace-title">读取文档 3 次 · 联网搜索 1 次 · 2 个网页来源</span>
+                  </span>
+                  <span class="trace-chevron" data-icon="chevron"></span>
+                </button>
+                <div class="trace-content">
+                  <div class="trace-scroll-list">
+                    <div class="trace nested">
+                      <div class="trace-collapsible" data-open="false">
+                        <button class="trace-trigger" type="button">
+                          <span class="trace-line">
+                            <span class="trace-icon" data-icon="brain"></span>
+                            <span class="trace-title">思考过程</span>
+                          </span>
+                          <span class="trace-chevron" data-icon="chevron"></span>
+                        </button>
+                        <div class="trace-content">
+                          <div class="thinking-scroll">已核对 Table 2（第 8 页）与 Table 3（第 9 页）：单头注意力 BLEU 下降 0.9，头数过多（32 头）同样导致单头维度不足而退化。</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="trace-line">
+                      <span class="trace-icon" data-icon="check"></span>
+                      <span class="trace-title">读取文档 · 目录与章节结构</span>
+                    </div>
+                    <div class="trace-line">
+                      <span class="trace-icon" data-icon="check"></span>
+                      <span class="trace-title">读取文档 · 第 8 页</span>
+                    </div>
+                    <div class="trace-line">
+                      <span class="trace-icon" data-icon="check"></span>
+                      <span class="trace-title">读取文档 · 第 9 页</span>
+                    </div>
+                    <div class="trace-line">
+                      <span class="trace-icon" data-icon="check"></span>
+                      <span class="trace-title">联网搜索 · WMT14 En-De BLEU benchmark</span>
+                    </div>
+                    <a class="web-link" href="#source-1" onclick="return false;">
+                      <span class="trace-icon" data-icon="globe"></span>
+                      <span class="trace-title">ACL Anthology · WMT 2014 Shared Task</span>
+                      <span class="trace-icon" data-icon="external"></span>
+                    </a>
+                    <a class="web-link" href="#source-2" onclick="return false;">
+                      <span class="trace-icon" data-icon="globe"></span>
+                      <span class="trace-title">arXiv:1706.03762 · Attention Is All You Need</span>
+                      <span class="trace-icon" data-icon="external"></span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="answer-text">
+              <p><strong>Table 2</strong> 展示 Transformer (big) 在 WMT14 En-De 上取得 28.4 BLEU，同时训练 FLOPs 显著低于 ConvS2S 与 GNMT；<strong>Table 3</strong> 的消融表明 8 个注意力头在表达力与单头维度间达到最佳平衡。</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 5. Error / Cancelled / Unavailable -->
+      <article class="scenario-card" data-scenario="tools-error">
+        <div class="scenario-header">
+          <span class="scenario-title">5. 工具含失败 / 取消 / 无法读取（错误态折叠）</span>
+          <span class="scenario-tag error">error · warning summary</span>
+        </div>
+        <div class="chat-body">
+          <div class="assistant-msg">
+            <div class="trace">
+              <div class="trace-collapsible" data-open="false">
+                <button class="trace-trigger" type="button" data-status="error">
+                  <span class="trace-line" data-status="error">
+                    <span class="trace-icon" data-icon="list"></span>
+                    <span class="trace-title">1 项失败 · 1 项无法读取 · 读取文档 2 次</span>
+                  </span>
+                  <span class="trace-chevron" data-icon="chevron"></span>
+                </button>
+                <div class="trace-content">
+                  <div class="trace-scroll-list">
+                    <div class="trace-line">
+                      <span class="trace-icon" data-icon="check"></span>
+                      <span class="trace-title">读取文档 · 第 1 页</span>
+                    </div>
+                    <div>
+                      <div class="trace-line" data-status="error">
+                        <span class="trace-icon" data-icon="xcircle"></span>
+                        <span class="trace-title">失败 · 读取网页 · https://example.invalid/supp.pdf</span>
+                      </div>
+                      <div class="trace-detail">HTTP 403 Forbidden · 已跳过该外链并改用本地文档正文继续回答。</div>
+                    </div>
+                    <div class="trace-line">
+                      <span class="trace-icon" data-icon="slash"></span>
+                      <span class="trace-title">此网址无法读取 · https://paywall.example/appendix</span>
+                    </div>
+                    <div class="trace-line">
+                      <span class="trace-icon" data-icon="check"></span>
+                      <span class="trace-title">读取文档 · 附录 A</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="answer-text">
+              <p>外部补充材料链接无法访问，但已直接根据本地 PDF 附录 A 核对出完整的超参数配置（warmup_steps = 4000，label smoothing = 0.1）。</p>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 6. Work mode Timeline + run_instruction split -->
+      <article class="scenario-card" data-scenario="work-timeline">
+        <div class="scenario-header">
+          <span class="scenario-title">6. Work 模式 Timeline + 中途插话（分段独立状态）</span>
+          <span class="scenario-tag">timeline · seg:0 / seg:1</span>
+        </div>
+        <div class="chat-body">
+          <div class="assistant-msg">
+            <div class="trace">
+              <div class="trace-collapsible" data-open="false">
+                <button class="trace-trigger" type="button">
+                  <span class="trace-line">
+                    <span class="trace-icon" data-icon="list"></span>
+                    <span class="trace-title">思考过程 · 读取文件 1 次 · 运行命令 1 次</span>
+                  </span>
+                  <span class="trace-chevron" data-icon="chevron"></span>
+                </button>
+                <div class="trace-content">
+                  <div class="trace-scroll-list">
+                    <!-- TimelineReasoning -->
+                    <div class="trace nested">
+                      <div class="trace-collapsible" data-open="false">
+                        <button class="trace-trigger" type="button">
+                          <span class="trace-line">
+                            <span class="trace-icon" data-icon="brain"></span>
+                            <span class="trace-title">思考过程 · 先读取评测脚本确认 BLEU 计算口径</span>
+                          </span>
+                          <span class="trace-chevron" data-icon="chevron"></span>
+                        </button>
+                        <div class="trace-content">
+                          <div class="thinking-scroll reasoning-italic">先读取评测脚本确认 BLEU 计算口径，再核对 tokenizer 是否与论文报告的 multi-bleu.perl 一致。</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="commentary">先检查仓库中的评测脚本并运行一次基线校验。</div>
+
+                    <div class="work-card" data-open="false">
+                      <button class="work-card-head" type="button">
+                        <span class="trace-icon" data-icon="file"></span>
+                        <span>读取文件</span>
+                        <span class="work-card-target">eval/bleu_check.py</span>
+                        <span class="work-card-status ok">完成</span>
+                      </button>
+                      <div class="work-card-body">
+                        <div class="tool-sec-title">结果</div>
+                        <pre class="tool-pre"><span class="diff-del">- tokenize="none"</span>
+<span class="diff-add">+ tokenize="13a"  # 对齐 SacreBLEU 默认口径</span></pre>
+                      </div>
+                    </div>
+
+                    <div class="work-card" data-open="false">
+                      <button class="work-card-head" type="button">
+                        <span class="trace-icon" data-icon="terminal"></span>
+                        <span>运行命令</span>
+                        <span class="work-card-target">pytest eval/test_bleu.py</span>
+                        <span class="work-card-status ok">完成</span>
+                      </button>
+                      <div class="work-card-body">
+                        <div class="tool-sec-title">输出</div>
+                        <pre class="tool-pre">3 passed in 0.42s</pre>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="instruction-chip">
+            <span class="instruction-badge">中途插话</span>
+            <span>顺便列出复现时最容易踩的 2 个超参坑</span>
+          </div>
+
+          <div class="assistant-msg">
+            <div class="trace">
+              <div class="trace-collapsible" data-open="false">
+                <button class="trace-trigger" type="button">
+                  <span class="trace-line">
+                    <span class="trace-icon" data-icon="brain"></span>
+                    <span class="trace-title">思考过程 · 结合第 5.3 节整理学习率预热与权重平均细节</span>
+                  </span>
+                  <span class="trace-chevron" data-icon="chevron"></span>
+                </button>
+                <div class="trace-content">
+                  <div class="thinking-scroll reasoning-italic">结合第 5.3 节整理学习率预热与权重平均细节：1) Noam scheduler 的 warmup_steps=4000 对 batch token 数敏感；2) 推理前对最后 5/20 个 checkpoint 做权重平均。</div>
+                </div>
+              </div>
+            </div>
+            <div class="answer-text">
+              <p>已修正 tokenizer 口径并通过测试。复现时最关键的两个细节是 <code>warmup_steps</code> 与总 token batch 对齐，以及评测前对末尾 checkpoint 做权重平均。</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <div class="section-head">
+      <h2>实时状态保留交互演示（模拟 PR #566 核心边界）</h2>
+      <span>可验证：流式默认折叠 → 手动展开并滚动 → 首条工具到达不折叠不丢滚动 → 中途插话分段不串态</span>
+    </div>
+
+    <section class="playground">
+      <div class="panel">
+        <div class="panel-pad">
+          <div style="font-size:12.5px; font-weight:600;">按顺序点击，亲测状态持久化：</div>
+          <button class="btn btn-primary step-btn" id="sim-start">① 开始流式思考（默认折叠）</button>
+          <button class="btn step-btn" id="sim-tool" disabled>② 首条工具到达（保留已展开与滚动）</button>
+          <button class="btn step-btn" id="sim-steer" disabled>③ 发送中途插话（拆出 seg:1 不串态）</button>
+          <button class="btn step-btn" id="sim-finish" disabled>④ 完成本次回答</button>
+          <button class="btn step-btn" id="sim-reset">重置演示</button>
+          <div class="state-readout" id="state-readout"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="padding:16px; background:var(--app-chrome);">
+        <div class="sidebar-sim">
+          <div class="sidebar-sim-head">
+            <span>Agent · 实时侧栏预览</span>
+            <span style="font-size:11px; color:var(--muted-foreground);" id="sim-phase-label">待开始</span>
+          </div>
+          <div class="sidebar-sim-body" id="sim-mount"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+<script>
+const ICONS = {
+  brain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>',
+  external: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>',
+  xcircle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>',
+  slash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 14.14 14.14"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>',
+  terminal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>'
+};
+
+function hydrateIcons(root = document) {
+  root.querySelectorAll('[data-icon]').forEach((el) => {
+    el.innerHTML = ICONS[el.dataset.icon] || '';
+  });
+}
+hydrateIcons();
+
+// Delegate collapsible clicks on static matrix
+document.getElementById('matrix').addEventListener('click', (e) => {
+  const trigger = e.target.closest('.trace-trigger');
+  if (trigger) {
+    const col = trigger.parentElement;
+    col.dataset.open = col.dataset.open === 'true' ? 'false' : 'true';
+    return;
+  }
+  const cardHead = e.target.closest('.work-card-head');
+  if (cardHead) {
+    const card = cardHead.parentElement;
+    card.dataset.open = card.dataset.open === 'true' ? 'false' : 'true';
+  }
+});
+
+// Theme switcher
+document.querySelectorAll('[data-theme]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-theme]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const theme = btn.dataset.theme;
+    const root = document.documentElement;
+    if (theme === 'light') {
+      root.classList.remove('dark');
+      root.removeAttribute('data-contrast');
+    } else if (theme === 'graphite') {
+      root.classList.add('dark');
+      root.removeAttribute('data-contrast');
+    } else {
+      root.classList.add('dark');
+      root.setAttribute('data-contrast', 'high');
+    }
+  });
+});
+
+document.getElementById('btn-collapse-all').addEventListener('click', () => {
+  document.querySelectorAll('#matrix .trace-collapsible, #matrix .work-card').forEach((el) => {
+    el.dataset.open = 'false';
+  });
+});
+document.getElementById('btn-expand-all').addEventListener('click', () => {
+  document.querySelectorAll('#matrix .trace-collapsible, #matrix .work-card').forEach((el) => {
+    el.dataset.open = 'true';
+  });
+});
+
+// ===== Interactive state-store simulation mirroring AssistantPanel.tsx =====
+const LONG_THINKING = [
+  '1. 先扫描论文第 3 节的公式推导与符号定义，确认 d_model = 512, h = 8, d_k = d_v = 64。',
+  '2. 检查第 4 节表 1 中 Self-Attention 与 Recurrent、Convolutional 的复杂度对比：O(n^2·d) vs O(n·d^2)。',
+  '3. 对比最大路径长度（Maximum Path Length）：Self-Attention 为 O(1)，便于捕捉长距离依赖。',
+  '4. 需要再核对一下第 5.4 节正则化项：Residual Dropout P_drop = 0.1 以及 Label Smoothing ε_ls = 0.1。',
+  '5. 准备调用文档检索工具，确认表 3 中不同 head 数量（1, 4, 8, 16, 32）的具体 BLEU 分数。',
+  '6. 额外检查位置编码（Positional Encoding）正弦余弦公式是否支持任意长度外推。',
+  '7. 整理最终对比结论，优先以表格与精炼要点呈现，避免冗长复述。'
+].join('\n\n');
+
+const traceStore = new Map();
+function getTrace(key) {
+  if (!traceStore.has(key)) {
+    traceStore.set(key, { open: false, thinkingOpen: false, thinkingScroll: 0 });
+  }
+  return traceStore.get(key);
+}
+
+let simStage = 'idle'; // idle | thinking | tool | steered | done
+const mount = document.getElementById('sim-mount');
+const readout = document.getElementById('state-readout');
+const phaseLabel = document.getElementById('sim-phase-label');
+
+function updateReadout() {
+  const s0 = getTrace('turn-1:seg:0');
+  const s1 = getTrace('turn-1:seg:1');
+  readout.textContent = [
+    `stage: ${simStage}`,
+    `seg:0  open=${s0.open}  thinkingOpen=${s0.thinkingOpen}  scrollTop=${Math.round(s0.thinkingScroll)}px`,
+    simStage === 'steered' || simStage === 'done'
+      ? `seg:1  open=${s1.open}  thinkingOpen=${s1.thinkingOpen}  scrollTop=${Math.round(s1.thinkingScroll)}px`
+      : 'seg:1  (尚未拆分)'
+  ].join('\n');
+}
+
+function renderSim() {
+  const labels = {
+    idle: '待开始',
+    thinking: '纯思考流式生成中',
+    tool: '首条工具到达（已切换至 ToolActivities）',
+    steered: '中途插话已拆分 seg:0 / seg:1',
+    done: '回答已完成'
+  };
+  phaseLabel.textContent = labels[simStage];
+  document.getElementById('sim-start').disabled = simStage !== 'idle';
+  document.getElementById('sim-tool').disabled = simStage !== 'thinking';
+  document.getElementById('sim-steer').disabled = simStage !== 'tool';
+  document.getElementById('sim-finish').disabled = simStage !== 'tool' && simStage !== 'steered';
+
+  if (simStage === 'idle') {
+    mount.innerHTML = `<div class="user-bubble">总结这篇论文的核心复杂度优势与消融结论</div>
+      <div style="font-size:12.5px; color:var(--muted-foreground);">点击左侧「① 开始流式思考」开始模拟。你可以在任意阶段展开思考并滚动内容，再触发下一步观察状态是否保持。</div>`;
+    updateReadout();
+    return;
+  }
+
+  const s0 = getTrace('turn-1:seg:0');
+  const s1 = getTrace('turn-1:seg:1');
+  let html = `<div class="user-bubble">总结这篇论文的核心复杂度优势与消融结论</div>`;
+
+  if (simStage === 'thinking') {
+    html += `
+      <div class="assistant-msg">
+        <div class="trace">
+          <div class="trace-collapsible" data-sim-key="turn-1:seg:0" data-sim-field="both" data-open="${s0.open}">
+            <button class="trace-trigger" type="button">
+              <span class="trace-line" data-status="running">
+                <span class="trace-icon" data-icon="brain"></span>
+                <span class="trace-title shimmer">正在思考…</span>
+              </span>
+              <span class="trace-chevron" data-icon="chevron"></span>
+            </button>
+            <div class="trace-content">
+              <div class="thinking-scroll" data-scroll-key="turn-1:seg:0">${LONG_THINKING}</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  } else {
+    const running0 = simStage === 'tool';
+    html += `
+      <div class="assistant-msg">
+        <div class="trace">
+          <div class="trace-collapsible" data-sim-key="turn-1:seg:0" data-sim-field="open" data-open="${s0.open}">
+            <button class="trace-trigger" type="button">
+              <span class="trace-line" ${running0 ? 'data-status="running"' : ''}>
+                <span class="trace-icon" data-icon="${running0 ? 'book' : 'list'}"></span>
+                <span class="trace-title ${running0 ? 'shimmer' : ''}">${running0 ? '正在读取文档 · 第 6 页（Table 1）' : '读取文档 2 次'}</span>
+              </span>
+              <span class="trace-chevron" data-icon="chevron"></span>
+            </button>
+            <div class="trace-content">
+              <div class="trace-scroll-list">
+                <div class="trace nested">
+                  <div class="trace-collapsible" data-sim-key="turn-1:seg:0" data-sim-field="thinkingOpen" data-open="${s0.thinkingOpen}">
+                    <button class="trace-trigger" type="button">
+                      <span class="trace-line">
+                        <span class="trace-icon" data-icon="brain"></span>
+                        <span class="trace-title">思考过程</span>
+                      </span>
+                      <span class="trace-chevron" data-icon="chevron"></span>
+                    </button>
+                    <div class="trace-content">
+                      <div class="thinking-scroll" data-scroll-key="turn-1:seg:0">${LONG_THINKING}</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="trace-line" ${running0 ? 'data-status="running"' : ''}>
+                  <span class="trace-icon" data-icon="${running0 ? 'book' : 'check'}"></span>
+                  <span class="trace-title ${running0 ? 'shimmer' : ''}">${running0 ? '执行中 · ' : ''}读取文档 · 第 6 页（Table 1）</span>
+                </div>
+                <div class="trace-line">
+                  <span class="trace-icon" data-icon="check"></span>
+                  <span class="trace-title">读取文档 · 第 9 页（Table 3）</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  if (simStage === 'steered' || simStage === 'done') {
+    const running1 = simStage === 'steered';
+    html += `
+      <div class="instruction-chip">
+        <span class="instruction-badge">中途插话</span>
+        <span>重点对比 8 头与 32 头的退化原因</span>
+      </div>
+      <div class="assistant-msg">
+        <div class="trace">
+          <div class="trace-collapsible" data-sim-key="turn-1:seg:1" data-sim-field="both" data-open="${s1.open}">
+            <button class="trace-trigger" type="button">
+              <span class="trace-line" ${running1 ? 'data-status="running"' : ''}>
+                <span class="trace-icon" data-icon="brain"></span>
+                <span class="trace-title ${running1 ? 'shimmer' : ''}">${running1 ? '正在思考…' : '思考过程'}</span>
+              </span>
+              <span class="trace-chevron" data-icon="chevron"></span>
+            </button>
+            <div class="trace-content">
+              <div class="thinking-scroll" data-scroll-key="turn-1:seg:1">针对插话补充：32 头时 d_k = d_v = 16，单个子空间容量过小，注意力分布区分度下降，导致 Table 3 (A) 中 BLEU 相比 8 头下降 0.4。</div>
+            </div>
+          </div>
+        </div>
+        ${simStage === 'done' ? '<div class="answer-text"><p>Self-Attention 将任意两位置的最大路径长度降至 <code>O(1)</code>；在 Table 3 消融中，8 头（<code>d_k=64</code>）最优，增至 32 头后因单头维度过小（16）反而掉点。</p></div>' : ''}
+      </div>`;
+  }
+
+  mount.innerHTML = html;
+  hydrateIcons(mount);
+
+  // Restore scroll positions cleanly (matching useLayoutEffect in Thinking.tsx)
+  mount.querySelectorAll('[data-scroll-key]').forEach((el) => {
+    const st = getTrace(el.dataset.scrollKey);
+    if (st.thinkingScroll > 0) el.scrollTop = st.thinkingScroll;
+    el.addEventListener('scroll', () => {
+      st.thinkingScroll = el.scrollTop;
+      updateReadout();
+    });
+  });
+
+  mount.querySelectorAll('.trace-trigger').forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      const col = trigger.parentElement;
+      const st = getTrace(col.dataset.simKey);
+      const field = col.dataset.simField;
+      const next = col.dataset.open !== 'true';
+      if (field === 'both') {
+        st.open = next;
+        st.thinkingOpen = next;
+      } else {
+        st[field] = next;
+      }
+      renderSim();
+    });
+  });
+
+  updateReadout();
+}
+
+document.getElementById('sim-start').addEventListener('click', () => {
+  simStage = 'thinking';
+  renderSim();
+});
+document.getElementById('sim-tool').addEventListener('click', () => {
+  simStage = 'tool';
+  renderSim();
+});
+document.getElementById('sim-steer').addEventListener('click', () => {
+  simStage = 'steered';
+  renderSim();
+});
+document.getElementById('sim-finish').addEventListener('click', () => {
+  simStage = 'done';
+  renderSim();
+});
+document.getElementById('sim-reset').addEventListener('click', () => {
+  traceStore.clear();
+  simStage = 'idle';
+  renderSim();
+});
+
+renderSim();
+</script>
+</body>
+</html>
